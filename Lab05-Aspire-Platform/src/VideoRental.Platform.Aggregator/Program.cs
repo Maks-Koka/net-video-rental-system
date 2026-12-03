@@ -1,6 +1,10 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
+using VideoRental.Catalog.Grpc;
+using VideoRental.Platform.Aggregator.Caching;
 using VideoRental.Platform.Aggregator.Clients;
+using VideoRental.Rentals.Grpc;
+using VideoRental.Reviews.Grpc;
 using VideoRental.Platform.Aggregator.Services;
 using VideoRental.Platform.ServiceDefaults;
 
@@ -39,16 +43,62 @@ Uri Address(string key, string logicalName)
     return new Uri(string.IsNullOrWhiteSpace(configured) ? logicalName : configured);
 }
 
-builder.Services.AddHttpClient<IRentalsClient, RentalsClient>(client =>
-    client.BaseAddress = Address("Rentals", "https+http://rentals-api"));
+/* -----------------------------------------------------------------------------
+   Лаб. 06: транспорт до мікросервісів — gRPC (за замовчуванням) або HTTP.
 
-builder.Services.AddHttpClient<ICatalogClient, CatalogClient>(client =>
-    client.BaseAddress = Address("Catalog", "https+http://catalog-api"));
+   Aggregator:Transport = Grpc | Http. HTTP-клієнти Лаб. 05 лишилися, щоб
+   порівняти тривалість агрегації на обох транспортах на одних і тих самих
+   даних (див. README, розділ «HTTP vs gRPC»).
 
-builder.Services.AddHttpClient<IReviewsClient, ReviewsClient>(client =>
-    client.BaseAddress = Address("Reviews", "https+http://reviews-api"));
+   gRPC-клієнти реєструються через AddGrpcClient — ту саму фабрику HttpClient,
+   тому налаштування ServiceDefaults (ConfigureHttpClientDefaults) діють і для
+   них: service discovery ("http://_grpc.catalog-api" -> іменований endpoint
+   "grpc" ресурсу catalog-api), resilience і CorrelationIdHandler, який кладе
+   X-Correlation-Id у метадані КОЖНОГО gRPC-виклику. Канал HTTP/2 фабрика
+   тримає й перевикористовує сама — паралельні виклики мультиплексуються.
+   ----------------------------------------------------------------------------- */
+var transport = builder.Configuration["Aggregator:Transport"] ?? "Grpc";
 
-builder.Services.AddScoped<IAggregationService, AggregationService>();
+if (transport.Equals("Http", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddHttpClient<IRentalsClient, RentalsClient>(client =>
+        client.BaseAddress = Address("Rentals", "https+http://rentals-api"));
+
+    builder.Services.AddHttpClient<ICatalogClient, CatalogClient>(client =>
+        client.BaseAddress = Address("Catalog", "https+http://catalog-api"));
+
+    builder.Services.AddHttpClient<IReviewsClient, ReviewsClient>(client =>
+        client.BaseAddress = Address("Reviews", "https+http://reviews-api"));
+}
+else
+{
+    builder.Services.AddGrpcClient<RentalsService.RentalsServiceClient>(o =>
+        o.Address = Address("RentalsGrpc", "http://_grpc.rentals-api"));
+
+    builder.Services.AddGrpcClient<CatalogService.CatalogServiceClient>(o =>
+        o.Address = Address("CatalogGrpc", "http://_grpc.catalog-api"));
+
+    builder.Services.AddGrpcClient<ReviewsService.ReviewsServiceClient>(o =>
+        o.Address = Address("ReviewsGrpc", "http://_grpc.reviews-api"));
+
+    builder.Services.AddScoped<IRentalsClient, GrpcRentalsClient>();
+    builder.Services.AddScoped<ICatalogClient, GrpcCatalogClient>();
+    builder.Services.AddScoped<IReviewsClient, GrpcReviewsClient>();
+}
+
+/* -----------------------------------------------------------------------------
+   Лаб. 06: кешування агрегованих відповідей у Redis (TTL 30 с).
+   Без Redis (запуск поза AppHost) — пам'ять процесу як IDistributedCache.
+   ----------------------------------------------------------------------------- */
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
+    builder.AddRedisDistributedCache("redis");
+else
+    builder.Services.AddDistributedMemoryCache();
+
+builder.Services.AddSingleton<AggregatorCacheMetrics>();
+builder.Services.AddScoped<AggregationService>();
+builder.Services.AddScoped<CachedAggregationService>();
+builder.Services.AddScoped<IAggregationService>(sp => sp.GetRequiredService<CachedAggregationService>());
 
 /* -----------------------------------------------------------------------------
    Web/API. JSON — camelCase (за замовчуванням у ASP.NET Core), null-поля

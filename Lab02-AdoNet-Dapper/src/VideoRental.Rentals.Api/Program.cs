@@ -1,8 +1,8 @@
 using System.Reflection;
 using VideoRental.Rentals.Api.Infrastructure;
-using VideoRental.Rentals.Bll.Abstractions;
+using VideoRental.Rentals.Api.Grpc;
+using VideoRental.Rentals.Bll.Caching;
 using VideoRental.Rentals.Bll.Mapping;
-using VideoRental.Rentals.Bll.Services;
 using VideoRental.Rentals.Dal.Abstractions;
 using VideoRental.Rentals.Dal.Infrastructure;
 using VideoRental.Platform.ServiceDefaults;
@@ -62,9 +62,19 @@ builder.Services.AddAutoMapper(cfg =>
     cfg.AddProfile<RentalsProfile>();
 });
 
-builder.Services.AddScoped<IRentalService, RentalService>();
-builder.Services.AddScoped<ICustomerService, CustomerService>();
-builder.Services.AddScoped<IMovieService, MovieService>();
+/* -----------------------------------------------------------------------------
+   Сервіси BLL + кешування (Лаб. 06): AddRentalsCaching реєструє MovieService,
+   CustomerService і RentalService разом із кешуючими декораторами, IMemoryCache
+   (L1) та TwoLevelCache. L2 — Redis через Aspire-інтеграцію; без рядка
+   підключення (запуск поза AppHost) кеш працює лише як L1.
+   ----------------------------------------------------------------------------- */
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
+    builder.AddRedisDistributedCache("redis");
+
+builder.Services.AddRentalsCaching();
+
+// gRPC-API (Лаб. 06): AddGrpc + interceptor логування + HTTP/2-endpoint
+builder.AddGrpcDefaults();
 
 /* =============================================================================
    6. Web/API: контролери, ProblemDetails, глобальний обробник винятків.
@@ -152,6 +162,9 @@ app.UseSwaggerUI(o =>
 });
 
 app.MapControllers();
+
+// gRPC-контракт Protos/rentals.proto (Лаб. 06)
+app.MapGrpcService<RentalsGrpcService>();
 
 // /alive (живучість) і /health/ready (усі перевірки) від ServiceDefaults.
 // Власний /health нижче лишається: він перевіряє саме базу цього сервісу,

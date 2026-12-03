@@ -1,0 +1,55 @@
+// =============================================================================
+//  gRPC-контракт Каталогу фільмів (Лаб. 06, Частина 4.1).
+//
+//  Сервіс надає ЧИТАННЯ даних каталогу для внутрішніх клієнтів платформи —
+//  насамперед для Aggregator. Зовнішні клієнти й далі працюють через REST
+//  (Gateway -> /api/movies).
+//
+//  ПРАВИЛО СУМІСНОСТІ: номери полів (= 1, = 2, ...) після публікації НІКОЛИ не
+//  змінюються й не використовуються повторно. Саме номер, а не ім'я, записується
+//  в бінарне повідомлення. Нове поле — лише з новим номером; видалене поле —
+//  через `reserved`.
+// =============================================================================
+syntax = "proto3";
+
+option csharp_namespace = "VideoRental.Catalog.Grpc";
+
+package videorental.catalog.v1;
+
+// Читання даних каталогу для внутрішніх сервісів.
+service CatalogService {
+  // Картка одного фільму. NOT_FOUND, якщо фільму немає; INVALID_ARGUMENT, якщо id <= 0.
+  rpc GetMovie (GetMovieRequest) returns (MovieReply);
+
+  // Кілька фільмів за списком id одним викликом (для агрегації оренди).
+  // Відсутні фільми просто не потрапляють у відповідь.
+  rpc GetMoviesByIds (GetMoviesByIdsRequest) returns (MoviesReply);
+}
+
+message GetMovieRequest {
+  int64 id = 1;
+}
+
+message GetMoviesByIdsRequest {
+  repeated int64 ids = 1;
+}
+
+// Картка фільму в обсязі, потрібному внутрішнім клієнтам.
+message MovieReply {
+  int64 id = 1;
+  string title = 2;
+  string barcode = 3;
+  // Добова ціна оренди. Для грошей у production краще окремий message
+  // з units/nanos; тут достатньо double, бо значення лише відображається.
+  double daily_rate = 4;
+  int32 available_discs = 5;
+  // optional -> у C# з'являється HasReleaseYear: «рік невідомий» != 0
+  optional int32 release_year = 6;
+  int32 director_id = 7;
+  string director_name = 8;
+  repeated string genres = 9;
+}
+
+message MoviesReply {
+  repeated MovieReply movies = 1;
+}

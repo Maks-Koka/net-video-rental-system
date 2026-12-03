@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Grpc.Core;
 using Polly;
 using VideoRental.Platform.Aggregator.Clients;
 using VideoRental.Platform.Aggregator.Dtos;
@@ -204,7 +205,15 @@ public sealed class AggregationService(
         }
         catch (Exception ex) when (ex is HttpRequestException
                                       or TaskCanceledException
-                                      or ExecutionRejectedException)
+                                      or ExecutionRejectedException
+                                      // Лаб. 06: недоступність сервісу через gRPC —
+                                      // статус у RpcException, а не HTTP-код
+                                      or RpcException
+                                      {
+                                          StatusCode: StatusCode.Unavailable
+                                                   or StatusCode.DeadlineExceeded
+                                                   or StatusCode.ResourceExhausted
+                                      })
         {
             stopwatch.Stop();
 

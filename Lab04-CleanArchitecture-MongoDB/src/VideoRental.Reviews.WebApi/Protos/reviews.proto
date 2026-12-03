@@ -1,0 +1,62 @@
+// =============================================================================
+//  gRPC-контракт Сервісу відгуків (Лаб. 06, Частина 4.1).
+//
+//  Читання для Aggregator: відгуки на кілька фільмів і зведені рейтинги
+//  ОДНИМ викликом кожне (через REST Aggregator робив окремий запит на фільм).
+//  Номери полів після публікації не змінюються.
+// =============================================================================
+syntax = "proto3";
+
+option csharp_namespace = "VideoRental.Reviews.Grpc";
+
+package videorental.reviews.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service ReviewsService {
+  // Останні відгуки на кожен із фільмів (не більше limit_per_movie на фільм).
+  rpc GetForMovies (GetForMoviesRequest) returns (ReviewsReply);
+
+  // Зведені рейтинги фільмів (aggregation pipeline $group у MongoDB).
+  // Порожній список movie_ids -> рейтинги всіх фільмів.
+  rpc GetRatings (GetRatingsRequest) returns (RatingsReply);
+}
+
+message GetForMoviesRequest {
+  repeated int64 movie_ids = 1;
+  int32 limit_per_movie = 2;
+}
+
+message GetRatingsRequest {
+  repeated int64 movie_ids = 1;
+}
+
+message Review {
+  string id = 1;            // ObjectId як рядок
+  int64 movie_id = 2;
+  string movie_title = 3;
+  // 0 / не задано -> анонімний відгук
+  optional int64 reviewer_customer_id = 4;
+  string reviewer_name = 5;
+  int32 rating = 6;
+  string text = 7;
+  int32 comments_count = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ReviewsReply {
+  repeated Review reviews = 1;
+}
+
+message MovieRating {
+  int64 movie_id = 1;
+  string movie_title = 2;
+  int64 reviews_count = 3;
+  double average_rating = 4;
+  int32 min_rating = 5;
+  int32 max_rating = 6;
+}
+
+message RatingsReply {
+  repeated MovieRating ratings = 1;
+}

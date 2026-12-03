@@ -9,8 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="9.5.2" />
     <PackageReference Include="AutoMapper" Version="17.0.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.71.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.23" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.11">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -25,6 +27,13 @@
   <ItemGroup>
     <ProjectReference Include="..\VideoRental.Catalog.Bll\VideoRental.Catalog.Bll.csproj" />
     <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <!-- Лаб. 06: gRPC-контракт. GrpcServices="Server" — генерується базовий клас
+       CatalogService.CatalogServiceBase; Aggregator підключає той самий файл
+       з GrpcServices="Client". -->
+  <ItemGroup>
+    <Protobuf Include="Protos\catalog.proto" GrpcServices="Server" />
   </ItemGroup>
 
 </Project>

@@ -1,9 +1,10 @@
 using System.Reflection;
 using FluentValidation;
+using VideoRental.Catalog.Api.Grpc;
+using VideoRental.Catalog.Api.HealthChecks;
 using VideoRental.Catalog.Api.Infrastructure;
-using VideoRental.Catalog.Bll.Abstractions;
+using VideoRental.Catalog.Bll.Caching;
 using VideoRental.Catalog.Bll.Mapping;
-using VideoRental.Catalog.Bll.Services;
 using VideoRental.Catalog.Bll.Validators;
 using VideoRental.Catalog.Dal;
 using VideoRental.Catalog.Dal.Abstractions;
@@ -69,9 +70,35 @@ builder.Services.AddAutoMapper(cfg =>
     cfg.AddProfile<CatalogProfile>();
 });
 
-builder.Services.AddScoped<IMovieService, MovieService>();
-builder.Services.AddScoped<IDirectorService, DirectorService>();
-builder.Services.AddScoped<IGenreService, GenreService>();
+/* =============================================================================
+   4а. Кешування (Лаб. 06).
+
+   L2 — Redis через Aspire-інтеграцію: AddRedisDistributedCache("redis")
+   реєструє IDistributedCache, сам бере рядок підключення ConnectionStrings:redis
+   (його передає AppHost через WithReference(redis)) і додає повторні
+   підключення, health check і трасування Redis. Ім'я "redis" збігається з
+   іменем ресурсу в AppHost.
+
+   Поза платформою (рядка підключення немає) Redis не реєструється, і кеш
+   працює лише як L1 — сервіс від цього не ламається.
+
+   L1 + декоратори IMovieService / IGenreService / IDirectorService —
+   AddCatalogCaching (Catalog.Bll/Caching).
+   ============================================================================= */
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
+    builder.AddRedisDistributedCache("redis");
+
+builder.Services.AddCatalogCaching(
+    enableWarmup: builder.Configuration.GetValue("Caching:WarmupOnStartup", true));
+
+builder.Services.AddHealthChecks()
+    .AddCheck<CacheStatisticsHealthCheck>("catalog-cache", tags: ["cache"]);
+
+/* =============================================================================
+   4б. gRPC-API (Лаб. 06): AddGrpc + серверний interceptor логування +
+       окремий HTTP/2-endpoint (ServiceDefaults).
+   ============================================================================= */
+builder.AddGrpcDefaults();
 
 // Валідатори реєструються через FluentValidation.DependencyInjectionExtensions
 // і викликаються ЯВНО в контролерах: автоматична валідація через
@@ -165,6 +192,9 @@ app.UseSwaggerUI(o =>
 });
 
 app.MapControllers();
+
+// gRPC-контракт Protos/catalog.proto (Лаб. 06)
+app.MapGrpcService<CatalogGrpcService>();
 
 // /alive (живучість) і /health/ready (усі перевірки) від ServiceDefaults.
 // Власний /health нижче лишається: він перевіряє саме базу цього сервісу,

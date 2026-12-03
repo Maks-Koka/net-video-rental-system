@@ -10,12 +10,27 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="9.5.2" />
+    <PackageReference Include="Google.Protobuf" Version="3.31.1" />
+    <PackageReference Include="Grpc.Net.ClientFactory" Version="2.71.0" />
     <PackageReference Include="Polly.Core" Version="8.4.2" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <!-- Лаб. 06: генерація gRPC-КЛІЄНТІВ із тих самих .proto, що й у сервісах
+       (GrpcServices="Client"). Контракт один — розійтися сервер і клієнт не можуть. -->
+  <ItemGroup>
+    <PackageReference Include="Grpc.Tools" Version="2.72.0" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="..\..\..\Lab03-EfCore\src\VideoRental.Catalog.Api\Protos\catalog.proto" GrpcServices="Client" Link="Protos\catalog.proto" />
+    <Protobuf Include="..\..\..\Lab02-AdoNet-Dapper\src\VideoRental.Rentals.Api\Protos\rentals.proto" GrpcServices="Client" Link="Protos\rentals.proto" />
+    <Protobuf Include="..\..\..\Lab04-CleanArchitecture-MongoDB\src\VideoRental.Reviews.WebApi\Protos\reviews.proto" GrpcServices="Client" Link="Protos\reviews.proto" />
   </ItemGroup>
 
 </Project>

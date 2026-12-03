@@ -1,6 +1,8 @@
 using System.Reflection;
 using VideoRental.Platform.ServiceDefaults;
 using VideoRental.Reviews.Application;
+using VideoRental.Reviews.Application.Caching;
+using VideoRental.Reviews.WebApi.Grpc;
 using VideoRental.Reviews.Infrastructure;
 using VideoRental.Reviews.Infrastructure.Persistence;
 using VideoRental.Reviews.WebApi.Infrastructure;
@@ -34,7 +36,15 @@ builder.AddServiceDefaults();
 // --- шари ---
 builder.Services
     .AddApplication(builder.Configuration)       // MediatR, Pipeline Behaviors, валідатори
-    .AddInfrastructure(builder.Configuration);   // MongoDB, репозиторії, індекси, сідінг
+    .AddInfrastructure(builder.Configuration)    // MongoDB, репозиторії, індекси, сідінг
+    .AddReviewsCaching();                        // Лаб. 06: L1/L2-кеш читання + інвалідація командами
+
+// Лаб. 06: L2 — Redis через Aspire-інтеграцію (без рядка підключення — лише L1)
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
+    builder.AddRedisDistributedCache("redis");
+
+// Лаб. 06: gRPC-API + interceptor логування + HTTP/2-endpoint
+builder.AddGrpcDefaults();
 
 // --- Web/API ---
 builder.Services.AddControllers();
@@ -97,6 +107,9 @@ app.UseSwaggerUI(o =>
 });
 
 app.MapControllers();
+
+// gRPC-контракт Protos/reviews.proto (Лаб. 06)
+app.MapGrpcService<ReviewsGrpcService>();
 
 // /alive (живучість) і /health/ready (усі перевірки) від ServiceDefaults.
 // Власний /health нижче лишається: він перевіряє саме базу цього сервісу,

@@ -68,6 +68,21 @@ var mongo = builder.AddMongoDB("mongo", port: 27019)
 var reviewsDb = mongo.AddDatabase("ReviewsDb", "VideoRentalReviewsDb");
 
 /* -----------------------------------------------------------------------------
+   2а. Redis у контейнері — розподілений кеш L2 (Лаб. 06).
+
+   WithDataVolume — кеш переживає перезапуск контейнера. Рядок підключення
+   сервіси отримують через WithReference(redis) як ConnectionStrings__redis —
+   адресу Redis в appsettings прописувати не потрібно. Ім'я "redis" збігається
+   з тим, що передається в AddRedisDistributedCache("redis").
+
+   Кожен мікросервіс, крім того, отримує окремий endpoint "grpc" (HTTP/2 без
+   TLS): його порт приходить у змінній GRPC_PORT, а Aggregator знаходить його
+   за адресою http://_grpc.<сервіс> (service discovery іменованого endpoint-а).
+   ----------------------------------------------------------------------------- */
+var redis = builder.AddRedis("redis")
+    .WithDataVolume("video-rental-platform-redisdata");
+
+/* -----------------------------------------------------------------------------
    3. Мікросервіси з попередніх робіт.
 
    Aspire 17 підключає проєкт за ШЛЯХОМ (AddDotnetProject), а не за
@@ -85,6 +100,9 @@ var rentals = builder
         "../../../Lab02-AdoNet-Dapper/src/VideoRental.Rentals.Api/VideoRental.Rentals.Api.csproj")
     .WithReference(rentalsDb)
     .WaitFor(rentalsDb)
+    .WithReference(redis)                                   // Лаб. 06: кеш L2
+    .WaitFor(redis)
+    .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)
     // база в контейнері створюється ПОРОЖНЬОЮ -> API сам накатує
     // schema.sql + procedures.sql + seed.sql з Лаб. 01 (SqlScriptInitializer)
     .WithEnvironment("Database__ApplyScriptsOnStartup", "true")
@@ -96,6 +114,9 @@ var catalog = builder
         "../../../Lab03-EfCore/src/VideoRental.Catalog.Api/VideoRental.Catalog.Api.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb)
+    .WithReference(redis)                                   // Лаб. 06: кеш L2
+    .WaitFor(redis)
+    .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)
     // EF Core сам застосує міграції та ідемпотентний сідінг при старті
     .WithEnvironment("Database__MigrateOnStartup", "true")
     .WithEnvironment("Database__SeedOnStartup", "true")
@@ -110,6 +131,9 @@ var reviews = builder
         "../../../Lab04-CleanArchitecture-MongoDB/src/VideoRental.Reviews.WebApi/VideoRental.Reviews.WebApi.csproj")
     .WithReference(reviewsDb)
     .WaitFor(reviewsDb)
+    .WithReference(redis)                                   // Лаб. 06: кеш L2
+    .WaitFor(redis)
+    .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)
     .WithEnvironment("MongoDb__ConnectionString", reviewsDb)
     .WithEnvironment("MongoDb__DatabaseName", "VideoRentalReviewsDb")
     .WithExternalHttpEndpoints();
@@ -127,6 +151,11 @@ var aggregator = builder
     .WaitFor(rentals)
     .WaitFor(catalog)
     .WaitFor(reviews)
+    .WithReference(redis)                                   // Лаб. 06: кеш агрегованих відповідей
+    .WaitFor(redis)
+    // Лаб. 06: транспорт до сервісів. За замовчуванням gRPC; для порівняння
+    // з Лаб. 05:  dotnet run ... -- --AggregatorTransport Http
+    .WithEnvironment("Aggregator__Transport", builder.Configuration["AggregatorTransport"] ?? "Grpc")
     .WithExternalHttpEndpoints();
 
 /* -----------------------------------------------------------------------------

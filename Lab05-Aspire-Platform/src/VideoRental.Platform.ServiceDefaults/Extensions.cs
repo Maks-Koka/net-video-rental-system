@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
@@ -121,14 +122,25 @@ public static class ServiceDefaultsExtensions
             o.IncludeScopes = true;
         });
 
+        // Лаб. 06: серверні gRPC-spans отримують атрибути rpc.system / rpc.service /
+        // rpc.method / rpc.grpc.status_code (інструментація ASP.NET Core вміє це,
+        // але вмикається окремим прапорцем)
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_ENABLE_GRPC_INSTRUMENTATION"] = "true"
+        });
+
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(r => r.AddService(builder.Environment.ApplicationName))
             .WithMetrics(m => m
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
-                .AddRuntimeInstrumentation())
+                .AddRuntimeInstrumentation()
+                // Лаб. 06: власні метрики кешу кожного сервісу (cache.hits / cache.misses ...)
+                .AddMeter(PlatformMeters.Cache))
             .WithTracing(t => t
                 .AddSource(builder.Environment.ApplicationName)                 // власні spans
+                .AddSource("Grpc.Net.Client")                                   // клієнтські gRPC-виклики
                 .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources")  // MongoDB (Лаб. 04)
                 .AddAspNetCoreInstrumentation(o => o.Filter = ctx =>
                     // health-перевірки не засмічують трасування

@@ -95,6 +95,12 @@ public record AggregationMetaDto(
 {
     /// <summary>Скільки часу зекономила паралельність.</summary>
     public long SavedByParallelismMs => Math.Max(0, SequentialMs - TotalMs);
+
+    /// <summary>Лаб. 06: яким транспортом зібрано відповідь — grpc, http або cache.</summary>
+    public string Transport { get; init; } = "grpc";
+
+    /// <summary>Лаб. 06: відповідь узято з Redis без жодного виклику мікросервісів.</summary>
+    public bool FromCache { get; init; }
 }
 
 /// <summary>

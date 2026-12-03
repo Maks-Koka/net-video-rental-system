@@ -9,6 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="9.5.2" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.71.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.23" />
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageReference Include="Serilog.Settings.Configuration" Version="9.0.0" />
@@ -20,6 +22,11 @@
     <ProjectReference Include="..\VideoRental.Reviews.Application\VideoRental.Reviews.Application.csproj" />
     <ProjectReference Include="..\VideoRental.Reviews.Infrastructure\VideoRental.Reviews.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <!-- Лаб. 06: gRPC-контракт; Aggregator підключає той самий файл з GrpcServices="Client" -->
+  <ItemGroup>
+    <Protobuf Include="Protos\reviews.proto" GrpcServices="Server" />
   </ItemGroup>
 
 </Project>
