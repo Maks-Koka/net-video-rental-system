@@ -30,7 +30,8 @@ public interface IReviewRepository
     Task<bool> DeleteAsync(ObjectId id, CancellationToken ct = default);
 
     /// <summary>Оновлює денормалізовану назву фільму в усіх відгуках (реакція на подію Каталогу).</summary>
-    Task<long> RefreshMovieTitleAsync(long movieId, string newTitle, CancellationToken ct = default);
+    Task<long> RefreshMovieTitleAsync(long movieId, string newTitle, CancellationToken ct = default,
+        DateTime? changedAt = null);
 }
 
 /// <summary>Репозиторій обговорень.</summary>

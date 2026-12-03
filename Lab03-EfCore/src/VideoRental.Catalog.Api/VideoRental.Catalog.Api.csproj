@@ -29,6 +29,7 @@
   <ItemGroup>
     <ProjectReference Include="..\VideoRental.Catalog.Bll\VideoRental.Catalog.Bll.csproj" />
     <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.Messaging\VideoRental.Platform.Messaging.csproj" />
   </ItemGroup>
 
   <!-- Лаб. 06: gRPC-контракт. GrpcServices="Server" — генерується базовий клас

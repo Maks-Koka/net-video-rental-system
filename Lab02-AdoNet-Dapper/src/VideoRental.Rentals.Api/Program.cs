@@ -1,3 +1,4 @@
+using VideoRental.Rentals.Api.Messaging;
 using VideoRental.Rentals.Api.HealthChecks;
 using VideoRental.Platform.ServiceDefaults.Metrics;
 using VideoRental.Rentals.Api.Metrics;
@@ -80,6 +81,9 @@ builder.Services.AddBusinessMetrics("Rentals.Api", "rentals");
 builder.Services.AddHostedService<OverdueRentalsGauge>();
 
 builder.Services.AddRentalsCaching();
+
+// Лаб. 08: RabbitMQ + споживач подій Каталогу (локальна копія довідника фільмів)
+builder.AddRentalsCatalogSync();
 
 // gRPC-API (Лаб. 06): AddGrpc + interceptor логування + HTTP/2-endpoint
 builder.AddGrpcDefaults();

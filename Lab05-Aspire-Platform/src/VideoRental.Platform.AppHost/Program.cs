@@ -83,6 +83,27 @@ var redis = builder.AddRedis("redis")
     .WithDataVolume("video-rental-platform-redisdata");
 
 /* -----------------------------------------------------------------------------
+   Лаб. 08: брокер повідомлень RabbitMQ (контейнер; користувач guest, пароль —
+   параметр rabbitmq-password з user secrets AppHost).
+
+     WithDataVolume       — durable-черги й persistent-повідомлення переживають
+                            перезапуск контейнера;
+     WithManagementPlugin — веб-інтерфейс керування на порту 15672: exchanges,
+                            черги, bindings, DLQ, ручна публікація повідомлень.
+
+   Каталог ПУБЛІКУЄ події catalog-events, Оренди й Відгуки їх СПОЖИВАЮТЬ.
+   Ім'я "messaging" = builder.AddRabbitMQClient("messaging") у сервісах.
+   ----------------------------------------------------------------------------- */
+// Пароль — параметр-секрет (як sql-password): з WithDataVolume користувач брокера
+// зберігається в томі, тому пароль має бути СТАБІЛЬНИМ між запусками:
+//     dotnet user-secrets set Parameters:rabbitmq-password "..." --project src/VideoRental.Platform.AppHost
+var rabbitPassword = builder.AddParameter("rabbitmq-password", secret: true);
+
+var rabbit = builder.AddRabbitMQ("messaging", password: rabbitPassword)
+    .WithDataVolume("video-rental-platform-rabbitmq")
+    .WithManagementPlugin(port: 15672);
+
+/* -----------------------------------------------------------------------------
    3. Мікросервіси з попередніх робіт.
 
    Aspire 17 підключає проєкт за ШЛЯХОМ (AddDotnetProject), а не за
@@ -100,6 +121,8 @@ var rentals = builder
         "../../../Lab02-AdoNet-Dapper/src/VideoRental.Rentals.Api/VideoRental.Rentals.Api.csproj")
     .WithReference(rentalsDb)
     .WaitFor(rentalsDb)
+    .WithReference(rabbit)                                  // Лаб. 08: споживає події Каталогу
+    .WaitFor(rabbit)
     .WithReference(redis)                                   // Лаб. 06: кеш L2
     .WaitFor(redis)
     .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)
@@ -115,6 +138,8 @@ var catalog = builder
         "../../../Lab03-EfCore/src/VideoRental.Catalog.Api/VideoRental.Catalog.Api.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb)
+    .WithReference(rabbit)                                  // Лаб. 08: публікує події
+    .WaitFor(rabbit)
     .WithReference(redis)                                   // Лаб. 06: кеш L2
     .WaitFor(redis)
     .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)
@@ -133,6 +158,8 @@ var reviews = builder
         "../../../Lab04-CleanArchitecture-MongoDB/src/VideoRental.Reviews.WebApi/VideoRental.Reviews.WebApi.csproj")
     .WithReference(reviewsDb)
     .WaitFor(reviewsDb)
+    .WithReference(rabbit)                                  // Лаб. 08: споживає події Каталогу
+    .WaitFor(rabbit)
     .WithReference(redis)                                   // Лаб. 06: кеш L2
     .WaitFor(redis)
     .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)

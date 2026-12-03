@@ -19,6 +19,9 @@ public interface IUnitOfWork : IAsyncDisposable
     IMovieRepository Movies { get; }
     ILateFeePaymentRepository LateFeePayments { get; }
 
+    /// <summary>Лаб. 08: журнал оброблених інтеграційних подій.</summary>
+    IProcessedEventRepository ProcessedEvents { get; }
+
     /// <summary>Чи відкрита транзакція зараз.</summary>
     bool HasActiveTransaction { get; }
 

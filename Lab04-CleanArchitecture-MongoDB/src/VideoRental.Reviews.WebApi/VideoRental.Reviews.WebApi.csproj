@@ -24,6 +24,7 @@
     <ProjectReference Include="..\VideoRental.Reviews.Application\VideoRental.Reviews.Application.csproj" />
     <ProjectReference Include="..\VideoRental.Reviews.Infrastructure\VideoRental.Reviews.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.Messaging\VideoRental.Platform.Messaging.csproj" />
   </ItemGroup>
 
   <!-- Лаб. 06: gRPC-контракт; Aggregator підключає той самий файл з GrpcServices="Client" -->

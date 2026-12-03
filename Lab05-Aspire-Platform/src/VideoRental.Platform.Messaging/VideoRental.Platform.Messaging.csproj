@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Лаб. 08: спільна інфраструктура подієвої взаємодії (RabbitMQ):
+       інтеграційні події, publisher, базовий consumer, топологія, трасування. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- .v7 — Aspire-інтеграція для RabbitMQ.Client 7.x (асинхронний IChannel API) -->
+    <PackageReference Include="Aspire.RabbitMQ.Client.v7" Version="9.5.2" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.1.2" />
+    <PackageReference Include="OpenTelemetry.Api" Version="1.18.0" />
+  </ItemGroup>
+
+</Project>

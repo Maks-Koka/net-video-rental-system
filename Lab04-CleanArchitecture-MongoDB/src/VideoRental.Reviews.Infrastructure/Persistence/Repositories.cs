@@ -70,15 +70,26 @@ public sealed class ReviewRepository(MongoDbContext context) : IReviewRepository
     /// з сервісу Каталогу (політика дублювання з Лаб. 01).
     /// </summary>
     public async Task<long> RefreshMovieTitleAsync(
-        long movieId, string newTitle, CancellationToken ct = default)
+        long movieId, string newTitle, CancellationToken ct = default, DateTime? changedAt = null)
     {
         var update = Builders<Review>.Update
             .Set("movieTitle", newTitle)
             .Set(r => r.UpdatedAt, DateTime.UtcNow)
             .Inc(r => r.Version, 1);
 
-        var result = await _reviews.UpdateManyAsync(
-            Builders<Review>.Filter.Eq("movieId", movieId), update, cancellationToken: ct);
+        var filter = Builders<Review>.Filter.Eq("movieId", movieId);
+
+        if (changedAt is { } at)
+        {
+            // Лаб. 08: out-of-order і повторна доставка — оновлюються лише ті
+            // відгуки, де ще НЕ застосовано цю або новішу зміну назви
+            update = update.Set("movieTitleChangedAt", at);
+            filter &= Builders<Review>.Filter.Or(
+                Builders<Review>.Filter.Exists("movieTitleChangedAt", false),
+                Builders<Review>.Filter.Lt("movieTitleChangedAt", at));
+        }
+
+        var result = await _reviews.UpdateManyAsync(filter, update, cancellationToken: ct);
 
         return result.ModifiedCount;
     }

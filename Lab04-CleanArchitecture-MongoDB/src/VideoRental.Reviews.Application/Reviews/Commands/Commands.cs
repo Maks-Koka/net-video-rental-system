@@ -160,13 +160,18 @@ public sealed class AddCommentCommandValidator : AbstractValidator<AddCommentCom
 /// У Лаб. 08 цю команду викличе обробник події <c>MovieUpdated</c> з Каталогу;
 /// зараз вона доступна як ендпоінт для демонстрації політики дублювання.
 /// </summary>
-public record RefreshMovieTitleCommand(long MovieId, string NewTitle) : ICommand<long>;
+/// <remarks>
+/// Лаб. 08: <paramref name="ChangedAt"/> — час перейменування в Каталозі (OccurredAt
+/// події). Відгуки, у яких уже застосовано новішу або ту саму зміну, не
+/// оновлюються: повторна чи запізніла подія нічого не змінює.
+/// </remarks>
+public record RefreshMovieTitleCommand(long MovieId, string NewTitle, DateTime? ChangedAt = null) : ICommand<long>;
 
 public sealed class RefreshMovieTitleCommandHandler(IReviewRepository reviews)
     : IRequestHandler<RefreshMovieTitleCommand, long>
 {
     public Task<long> Handle(RefreshMovieTitleCommand cmd, CancellationToken ct)
-        => reviews.RefreshMovieTitleAsync(cmd.MovieId, cmd.NewTitle, ct);
+        => reviews.RefreshMovieTitleAsync(cmd.MovieId, cmd.NewTitle, ct, cmd.ChangedAt);
 }
 
 public sealed class RefreshMovieTitleCommandValidator : AbstractValidator<RefreshMovieTitleCommand>

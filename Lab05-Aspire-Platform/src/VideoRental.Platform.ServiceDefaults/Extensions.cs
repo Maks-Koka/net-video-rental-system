@@ -155,6 +155,8 @@ public static class ServiceDefaultsExtensions
                 // Лаб. 07: бізнес-метрики сервісів і події resilience (Polly)
                 .AddMeter(PlatformMeters.Business)
                 .AddMeter(PlatformMeters.Polly)
+                // Лаб. 08: публікація / споживання подій, глибина DLQ
+                .AddMeter("Platform.Messaging")
                 // межі кошиків гістограм тривалості бізнес-операцій (мс)
                 .AddView(instrument => instrument.Name.EndsWith(".operation.duration")
                     ? new ExplicitBucketHistogramConfiguration
@@ -165,6 +167,7 @@ public static class ServiceDefaultsExtensions
             .WithTracing(t => t
                 .AddSource(builder.Environment.ApplicationName)                 // власні spans
                 .AddSource("Grpc.Net.Client")                                   // клієнтські gRPC-виклики
+                .AddSource("Platform.Messaging")                                // Лаб. 08: publish / process через RabbitMQ
                 .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources")  // MongoDB (Лаб. 04)
                 .AddAspNetCoreInstrumentation(o => o.Filter = ctx =>
                     // health-перевірки не засмічують трасування

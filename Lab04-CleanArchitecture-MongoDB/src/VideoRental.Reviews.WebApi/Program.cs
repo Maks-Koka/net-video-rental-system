@@ -1,3 +1,4 @@
+using VideoRental.Reviews.WebApi.Messaging;
 using VideoRental.Reviews.WebApi.HealthChecks;
 using VideoRental.Platform.ServiceDefaults.Metrics;
 using System.Reflection;
@@ -40,6 +41,9 @@ builder.Services
     .AddApplication(builder.Configuration)       // MediatR, Pipeline Behaviors, валідатори
     .AddInfrastructure(builder.Configuration)    // MongoDB, репозиторії, індекси, сідінг
     .AddReviewsCaching();                        // Лаб. 06: L1/L2-кеш читання + інвалідація командами
+
+// Лаб. 08: RabbitMQ + споживач подій Каталогу (movieTitle у відгуках)
+builder.AddReviewsCatalogSync();
 
 // Лаб. 06: L2 — Redis через Aspire-інтеграцію (без рядка підключення — лише L1)
 // Лаб. 07: короткі таймаути Redis + health checks (БД, Redis -> Degraded)

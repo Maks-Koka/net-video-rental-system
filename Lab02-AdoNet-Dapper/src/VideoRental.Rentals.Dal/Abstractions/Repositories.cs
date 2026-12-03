@@ -78,6 +78,19 @@ public interface IMovieRepository : IGenericRepository<Movie>
 
     Task IncreaseDiscsAsync(long movieId, int quantity, CancellationToken ct = default);
 
+    /// <summary>
+    /// Лаб. 08: застосовує знімок фільму з події Каталогу (INSERT або UPDATE).
+    /// Не перезаписує копію, якщо вже застосовано НОВІШУ зміну
+    /// (<c>CatalogChangedAt</c> &gt; <paramref name="changedAt"/>) — захист від
+    /// подій, що прийшли не по порядку. Ціни в оформлених орендах
+    /// (<c>RentalItems.DailyCharge</c>) не змінюються: це знімок на момент оренди.
+    /// </summary>
+    /// <returns>Кількість змінених рядків: 0 — подія застаріла.</returns>
+    Task<int> ApplyCatalogSnapshotAsync(Movie movie, DateTime changedAt, CancellationToken ct = default);
+
+    /// <summary>Лаб. 08: позначає копію фільму як видалену в Каталозі.</summary>
+    Task<int> MarkDeletedInCatalogAsync(long movieId, DateTime changedAt, CancellationToken ct = default);
+
     /// <summary>Синхронізація копії довідника з Каталогу (у Лаб. 08 — подією).</summary>
     Task UpsertFromCatalogAsync(Movie movie, CancellationToken ct = default);
 }
@@ -91,4 +104,11 @@ public interface ILateFeePaymentRepository : IGenericRepository<LateFeePayment>
 
     /// <summary>Повертає вже існуючий платіж за токеном ідемпотентності, якщо він є.</summary>
     Task<LateFeePayment?> FindByIdempotencyKeyAsync(string key, CancellationToken ct = default);
+}
+
+/// <summary>Лаб. 08: журнал оброблених подій — ідемпотентність споживача.</summary>
+public interface IProcessedEventRepository
+{
+    /// <returns><c>false</c>, якщо подію з цим EventId уже оброблено.</returns>
+    Task<bool> TryAddAsync(Guid eventId, string eventType, string consumer, CancellationToken ct = default);
 }

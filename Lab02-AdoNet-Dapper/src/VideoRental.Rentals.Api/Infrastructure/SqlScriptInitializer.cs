@@ -71,6 +71,11 @@ public sealed class SqlScriptInitializer
                 await RunScriptAsync(Path.Combine(scriptsDirectory, file), ct);
         }
 
+        // Лаб. 08: ідемпотентна міграція для реплікації подіями (ProcessedEvents,
+        // CatalogChangedAt, IsDeletedInCatalog) — і для нової, і для наявної бази
+        await RunScriptAsync(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "Sql",
+            "lab08-event-replication.sql"), ct);
+
         _logger.LogInformation("Ініціалізацію бази завершено.");
     }
 

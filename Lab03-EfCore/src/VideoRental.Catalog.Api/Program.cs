@@ -1,4 +1,4 @@
-using VideoRental.Catalog.Api.HealthChecks;
+using VideoRental.Catalog.Api.Messaging;
 using VideoRental.Platform.ServiceDefaults.Metrics;
 using System.Reflection;
 using FluentValidation;
@@ -96,6 +96,10 @@ builder.Services.AddBusinessMetrics("Catalog.Api", "catalog");
 
 builder.Services.AddCatalogCaching(
     enableWarmup: builder.Configuration.GetValue("Caching:WarmupOnStartup", true));
+
+// Лаб. 08: RabbitMQ (Aspire.RabbitMQ.Client) + публікація подій Каталогу
+// ПІСЛЯ збереження змін — декоратор поверх кешованого IMovieService
+builder.AddCatalogEvents();
 
 builder.Services.AddHealthChecks()
     .AddCheck<CacheStatisticsHealthCheck>("catalog-cache", tags: ["cache"]);

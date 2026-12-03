@@ -24,11 +24,17 @@
   <ItemGroup>
     <ProjectReference Include="..\VideoRental.Rentals.Bll\VideoRental.Rentals.Bll.csproj" />
     <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\Lab05-Aspire-Platform\src\VideoRental.Platform.Messaging\VideoRental.Platform.Messaging.csproj" />
   </ItemGroup>
 
   <!-- Лаб. 06: gRPC-контракт; Aggregator підключає той самий файл з GrpcServices="Client" -->
   <ItemGroup>
     <Protobuf Include="Protos\rentals.proto" GrpcServices="Server" />
+  </ItemGroup>
+
+  <!-- Лаб. 08: міграція реплікації подіями копіюється поруч зі збіркою -->
+  <ItemGroup>
+    <None Include="Infrastructure\Sql\*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

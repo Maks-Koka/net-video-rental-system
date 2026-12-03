@@ -4,6 +4,7 @@
     <Project Path="src/VideoRental.Platform.ServiceDefaults/VideoRental.Platform.ServiceDefaults.csproj" />
     <Project Path="src/VideoRental.Platform.ApiGateway/VideoRental.Platform.ApiGateway.csproj" />
     <Project Path="src/VideoRental.Platform.Aggregator/VideoRental.Platform.Aggregator.csproj" />
+    <Project Path="src/VideoRental.Platform.Messaging/VideoRental.Platform.Messaging.csproj" />
   </Folder>
   <Folder Name="/services/">
     <Project Path="../Lab02-AdoNet-Dapper/src/VideoRental.Rentals.Api/VideoRental.Rentals.Api.csproj" />

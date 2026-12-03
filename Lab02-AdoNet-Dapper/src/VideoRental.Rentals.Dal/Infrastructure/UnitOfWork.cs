@@ -42,12 +42,14 @@ public sealed class UnitOfWork : IUnitOfWork
         Rentals        = new RentalRepository(_connection, () => _transaction);
         Movies        = new MovieRepository(_connection, () => _transaction);
         LateFeePayments = new LateFeePaymentRepository(_connection, () => _transaction);
+        ProcessedEvents = new ProcessedEventRepository(_connection, () => _transaction);
     }
 
     public ICustomerRepository Customers { get; }
     public IRentalRepository Rentals { get; }
     public IMovieRepository Movies { get; }
     public ILateFeePaymentRepository LateFeePayments { get; }
+    public IProcessedEventRepository ProcessedEvents { get; }
 
     public bool HasActiveTransaction => _transaction is not null;
 

@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\VideoRental.Platform.Aggregator\VideoRental.Platform.Aggregator.csproj" />
     <ProjectReference Include="..\..\src\VideoRental.Platform.ServiceDefaults\VideoRental.Platform.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\src\VideoRental.Platform.Messaging\VideoRental.Platform.Messaging.csproj" />
   </ItemGroup>
 
   <ItemGroup>
