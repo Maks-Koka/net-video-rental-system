@@ -1,3 +1,5 @@
+using VideoRental.Catalog.Api.HealthChecks;
+using VideoRental.Platform.ServiceDefaults.Metrics;
 using System.Reflection;
 using FluentValidation;
 using VideoRental.Catalog.Api.Grpc;
@@ -85,8 +87,12 @@ builder.Services.AddAutoMapper(cfg =>
    L1 + декоратори IMovieService / IGenreService / IDirectorService —
    AddCatalogCaching (Catalog.Bll/Caching).
    ============================================================================= */
-if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
-    builder.AddRedisDistributedCache("redis");
+// Лаб. 07: короткі таймаути Redis + health checks (БД, Redis -> Degraded)
+builder.AddResilientRedisCache();
+builder.AddServiceHealthChecks();
+
+// Лаб. 07: бізнес-метрики (Meter "Catalog.Api")
+builder.Services.AddBusinessMetrics("Catalog.Api", "catalog");
 
 builder.Services.AddCatalogCaching(
     enableWarmup: builder.Configuration.GetValue("Caching:WarmupOnStartup", true));
@@ -196,22 +202,13 @@ app.MapControllers();
 // gRPC-контракт Protos/catalog.proto (Лаб. 06)
 app.MapGrpcService<CatalogGrpcService>();
 
-// /alive (живучість) і /health/ready (усі перевірки) від ServiceDefaults.
-// Власний /health нижче лишається: він перевіряє саме базу цього сервісу,
-// а двічі зареєстрований однаковий маршрут дав би AmbiguousMatchException.
-app.MapDefaultEndpoints("/health/ready");
+// Лаб. 07: /health/live, /health/ready, /health/startup, /health, /alive (ServiceDefaults)
+// і gRPC Health Checking Protocol (grpc.health.v1) для Aggregator
+app.MapDefaultEndpoints();
+app.MapGrpcHealthChecksService();
 
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
-app.MapGet("/health", async (CatalogDbContext db, CancellationToken ct) =>
-{
-    var canConnect = await db.Database.CanConnectAsync(ct);
-    return canConnect
-        ? Results.Ok(new { status = "Healthy", service = "VideoRental.Catalog.Api" })
-        : Results.Problem("Database is unreachable", statusCode: StatusCodes.Status503ServiceUnavailable);
-})
-.WithName("Health")
-.WithTags("Diagnostics");
 
 try
 {

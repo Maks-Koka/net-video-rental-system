@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
@@ -41,11 +42,19 @@ public static class ServiceDefaultsExtensions
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            // Повтори, circuit breaker і таймаути (детально — Лаб. 07).
-            // Значення за замовчуванням завеликі для платформи: 3 повтори з
-            // експоненційною затримкою і загальним бюджетом 30 с означають, що
-            // запит до ЗУПИНЕНОГО сервісу тримав би клієнта десятки секунд, і
-            // Gateway віддав би 504 замість часткової відповіді Агрегатора.
+            /* -----------------------------------------------------------------
+               Standard Resilience Handler (Лаб. 07, Частина 1.1) — для ВСІХ
+               HttpClient-ів, отже й для gRPC-клієнтів (їх створює та сама
+               фабрика). П'ять стратегій від зовнішньої до внутрішньої:
+               rate limiter -> загальний таймаут -> retry -> circuit breaker ->
+               таймаут спроби. Обробник додається РІВНО ОДИН раз: клієнт, якому
+               потрібні інші значення, спершу викликає RemoveAllResilienceHandlers()
+               (див. Platform.Aggregator/Resilience) — інакше обробники нашаруються.
+
+               Значення за замовчуванням (3 повтори від 2 с, бюджет 30 с) завеликі
+               для платформи: запит до ЗУПИНЕНОГО сервісу тримав би клієнта
+               десятки секунд, і Gateway віддав би 504 замість часткової відповіді.
+               ----------------------------------------------------------------- */
             http.AddStandardResilienceHandler(options =>
             {
                 options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
@@ -53,8 +62,13 @@ public static class ServiceDefaultsExtensions
 
                 options.Retry.MaxRetryAttempts = 2;
                 options.Retry.Delay = TimeSpan.FromMilliseconds(200);
+                options.Retry.BackoffType = Polly.DelayBackoffType.Exponential;
+                options.Retry.UseJitter = true;               // проти thundering herd
+                // POST/PUT/DELETE не повторюються: повтор міг би, наприклад,
+                // створити оренду двічі
+                options.Retry.DisableForUnsafeHttpMethods();
 
-                // вимога відеопрокату: вікно спостереження >= 2 × AttemptTimeout
+                // вимога валідації: вікно спостереження >= 2 × AttemptTimeout
                 options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(10);
             });
 
@@ -137,7 +151,17 @@ public static class ServiceDefaultsExtensions
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation()
                 // Лаб. 06: власні метрики кешу кожного сервісу (cache.hits / cache.misses ...)
-                .AddMeter(PlatformMeters.Cache))
+                .AddMeter(PlatformMeters.Cache)
+                // Лаб. 07: бізнес-метрики сервісів і події resilience (Polly)
+                .AddMeter(PlatformMeters.Business)
+                .AddMeter(PlatformMeters.Polly)
+                // межі кошиків гістограм тривалості бізнес-операцій (мс)
+                .AddView(instrument => instrument.Name.EndsWith(".operation.duration")
+                    ? new ExplicitBucketHistogramConfiguration
+                    {
+                        Boundaries = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]
+                    }
+                    : null))
             .WithTracing(t => t
                 .AddSource(builder.Environment.ApplicationName)                 // власні spans
                 .AddSource("Grpc.Net.Client")                                   // клієнтські gRPC-виклики
@@ -161,8 +185,11 @@ public static class ServiceDefaultsExtensions
     public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
+        // "self" — єдина перевірка liveness: процес відповідає. Жодних
+        // зовнішніх залежностей, інакше недоступна БД перезапускала б сервіс.
         builder.Services.AddHealthChecks()
-            .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
+            .AddCheck("self", () => HealthCheckResult.Healthy("process is running"),
+                [HealthEndpoints.Live]);
 
         return builder;
     }
@@ -188,27 +215,18 @@ public static class ServiceDefaultsExtensions
     }
 
     /// <summary>
-    /// Ендпоінти <c>/alive</c> (лише живучість) і <c>healthPath</c> (усі перевірки).
+    /// Health-ендпоінти платформи (Лаб. 07): <c>/health/live</c>,
+    /// <c>/health/ready</c>, <c>/health/startup</c>, <c>/health</c> і <c>/alive</c>.
     /// </summary>
-    /// <param name="app">Застосунок.</param>
-    /// <param name="healthPath">
-    /// Шлях для повної перевірки. Мікросервіси Лаб. 02–04 вже мають власний
-    /// <c>/health</c>, який перевіряє свою базу, тому вони передають тут
-    /// <c>/health/ready</c>: двічі зареєстрований однаковий маршрут призводить
-    /// до AmbiguousMatchException під час запиту.
-    /// </param>
-    public static WebApplication MapDefaultEndpoints(
-        this WebApplication app, string healthPath = "/health")
+    /// <remarks>
+    /// Власні <c>MapGet("/health")</c> мікросервісів Лаб. 02–04 замінено
+    /// зареєстрованими health checks (SQL Server, MongoDB, Redis, gRPC), тому
+    /// маршрут <c>/health</c> тепер один — тут. Ендпоінти доступні в усіх
+    /// середовищах, бо їх опитують оркестратор і балансувальник.
+    /// </remarks>
+    public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // "живий" != "готовий": /alive показує, що процес працює,
-        // а healthPath — що всі залежності доступні.
-        app.MapHealthChecks("/alive", new HealthCheckOptions
-        {
-            Predicate = r => r.Tags.Contains("live")
-        });
-
-        app.MapHealthChecks(healthPath);
-
+        app.MapHealthEndpoints();
         return app;
     }
 }

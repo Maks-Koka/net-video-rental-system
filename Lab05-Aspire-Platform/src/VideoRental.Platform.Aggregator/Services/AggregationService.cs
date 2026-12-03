@@ -213,6 +213,12 @@ public sealed class AggregationService(
                                           StatusCode: StatusCode.Unavailable
                                                    or StatusCode.DeadlineExceeded
                                                    or StatusCode.ResourceExhausted
+                                                   // Лаб. 07: винятки resilience-конвеєра
+                                                   // (BrokenCircuitException, TimeoutRejectedException)
+                                                   // gRPC-клієнт загортає в Internal / Unknown / Cancelled
+                                                   or StatusCode.Internal
+                                                   or StatusCode.Unknown
+                                                   or StatusCode.Cancelled
                                       })
         {
             stopwatch.Stop();

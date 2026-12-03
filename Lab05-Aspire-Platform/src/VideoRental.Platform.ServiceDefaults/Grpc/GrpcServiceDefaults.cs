@@ -44,6 +44,16 @@ public static class GrpcServiceDefaults
         });
 
         ConfigureGrpcEndpoint(builder.Configuration);
+
+        // Лаб. 07: стандартний gRPC Health Checking Protocol (grpc.health.v1).
+        // Стан сервісу "" обчислюється з тих самих health checks ASP.NET Core,
+        // що й /health/ready (тег "ready"); ендпоінт публікує Program.cs
+        // сервісу через app.MapGrpcHealthChecksService().
+        builder.Services.AddGrpcHealthChecks(o =>
+        {
+            o.Services.Map("", r => r.Tags.Contains(HealthEndpoints.Ready));
+        });
+
         return builder;
     }
 

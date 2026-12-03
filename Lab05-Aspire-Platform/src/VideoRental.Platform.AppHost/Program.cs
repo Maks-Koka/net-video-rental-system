@@ -106,6 +106,7 @@ var rentals = builder
     // база в контейнері створюється ПОРОЖНЬОЮ -> API сам накатує
     // schema.sql + procedures.sql + seed.sql з Лаб. 01 (SqlScriptInitializer)
     .WithEnvironment("Database__ApplyScriptsOnStartup", "true")
+    .WithHttpHealthCheck("/health/ready")     // Лаб. 07: стан ресурсу в Dashboard
     .WithExternalHttpEndpoints();
 
 // --- Каталог: SQL Server + EF Core Code-First (Лаб. 03) ---
@@ -120,6 +121,7 @@ var catalog = builder
     // EF Core сам застосує міграції та ідемпотентний сідінг при старті
     .WithEnvironment("Database__MigrateOnStartup", "true")
     .WithEnvironment("Database__SeedOnStartup", "true")
+    .WithHttpHealthCheck("/health/ready")     // Лаб. 07: стан ресурсу в Dashboard
     .WithExternalHttpEndpoints();
 
 // --- Відгуки: MongoDB + Clean Architecture (Лаб. 04) ---
@@ -136,6 +138,7 @@ var reviews = builder
     .WithHttpEndpoint(name: "grpc", env: "GRPC_PORT")       // Лаб. 06: gRPC (HTTP/2)
     .WithEnvironment("MongoDb__ConnectionString", reviewsDb)
     .WithEnvironment("MongoDb__DatabaseName", "VideoRentalReviewsDb")
+    .WithHttpHealthCheck("/health/ready")     // Лаб. 07: стан ресурсу в Dashboard
     .WithExternalHttpEndpoints();
 
 /* -----------------------------------------------------------------------------
@@ -156,6 +159,7 @@ var aggregator = builder
     // Лаб. 06: транспорт до сервісів. За замовчуванням gRPC; для порівняння
     // з Лаб. 05:  dotnet run ... -- --AggregatorTransport Http
     .WithEnvironment("Aggregator__Transport", builder.Configuration["AggregatorTransport"] ?? "Grpc")
+    .WithHttpHealthCheck("/health/ready")     // Лаб. 07: стан ресурсу в Dashboard
     .WithExternalHttpEndpoints();
 
 /* -----------------------------------------------------------------------------
@@ -173,6 +177,7 @@ builder
     .WithReference(reviews)
     .WithReference(aggregator)
     .WaitFor(aggregator)
+    .WithHttpHealthCheck("/health/ready")     // Лаб. 07: стан ресурсу в Dashboard
     .WithExternalHttpEndpoints();
 
 builder.Build().Run();

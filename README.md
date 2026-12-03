@@ -14,6 +14,7 @@
 | [**Лаб. 04**](Lab04-CleanArchitecture-MongoDB/) | **Clean Architecture** і CQRS на MongoDB | мікросервіс «Відгуки на фільми», 4 шари, MediatR + Pipeline Behaviors, ETag / If-Match | ✅ |
 | [**Лаб. 05**](Lab05-Aspire-Platform/) | Мікросервісна платформа на **.NET Aspire** | AppHost, ServiceDefaults, YARP-шлюз, Aggregator, OpenTelemetry + Serilog | ✅ |
 | [**Лаб. 06**](Docs/lab06-grpc-caching.md) | **gRPC** і дворівневе **кешування** | Redis в AppHost, кеш L1 (IMemoryCache) → L2 (Redis) → БД, `.proto`-контракти, Aggregator на gRPC, метрики кешу | ✅ |
+| [**Лаб. 07**](Docs/lab07-resilience-metrics-health.md) | **Resilience**, власні **метрики** і **health checks** | Polly-політики для кожного клієнта Aggregator (retry, таймаути, circuit breaker), gRPC retry, бізнес-Meter-и, `/health/live`·`/ready`·`/startup`, перевірки SQL/Mongo/Redis/gRPC | ✅ |
 
 ---
 

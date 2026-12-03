@@ -1,3 +1,5 @@
+using VideoRental.Reviews.WebApi.HealthChecks;
+using VideoRental.Platform.ServiceDefaults.Metrics;
 using System.Reflection;
 using VideoRental.Platform.ServiceDefaults;
 using VideoRental.Reviews.Application;
@@ -40,8 +42,12 @@ builder.Services
     .AddReviewsCaching();                        // Лаб. 06: L1/L2-кеш читання + інвалідація командами
 
 // Лаб. 06: L2 — Redis через Aspire-інтеграцію (без рядка підключення — лише L1)
-if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
-    builder.AddRedisDistributedCache("redis");
+// Лаб. 07: короткі таймаути Redis + health checks (БД, Redis -> Degraded)
+builder.AddResilientRedisCache();
+builder.AddServiceHealthChecks();
+
+// Лаб. 07: бізнес-метрики (Meter "Reviews.Api")
+builder.Services.AddBusinessMetrics("Reviews.Api", "reviews");
 
 // Лаб. 06: gRPC-API + interceptor логування + HTTP/2-endpoint
 builder.AddGrpcDefaults();
@@ -111,33 +117,13 @@ app.MapControllers();
 // gRPC-контракт Protos/reviews.proto (Лаб. 06)
 app.MapGrpcService<ReviewsGrpcService>();
 
-// /alive (живучість) і /health/ready (усі перевірки) від ServiceDefaults.
-// Власний /health нижче лишається: він перевіряє саме базу цього сервісу,
-// а двічі зареєстрований однаковий маршрут дав би AmbiguousMatchException.
-app.MapDefaultEndpoints("/health/ready");
+// Лаб. 07: /health/live, /health/ready, /health/startup, /health, /alive (ServiceDefaults)
+// і gRPC Health Checking Protocol (grpc.health.v1) для Aggregator
+app.MapDefaultEndpoints();
+app.MapGrpcHealthChecksService();
 
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
-// health-ендпоінт: перевіряє, що MongoDB відповідає на ping
-app.MapGet("/health", async (MongoDbContext context, CancellationToken ct) =>
-{
-    try
-    {
-        await context.Database.RunCommandAsync<MongoDB.Bson.BsonDocument>(
-            new MongoDB.Bson.BsonDocument("ping", 1), cancellationToken: ct);
-
-        return Results.Ok(new { status = "Healthy", service = "VideoRental.Reviews.WebApi" });
-    }
-    catch (Exception ex)
-    {
-        return Results.Problem(
-            title: "MongoDB is unreachable",
-            detail: ex.Message,
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
-})
-.WithName("Health")
-.WithTags("Diagnostics");
 
 try
 {

@@ -3,6 +3,10 @@ using System.Text.Json.Serialization;
 using VideoRental.Catalog.Grpc;
 using VideoRental.Platform.Aggregator.Caching;
 using VideoRental.Platform.Aggregator.Clients;
+using VideoRental.Platform.Aggregator.HealthChecks;
+using VideoRental.Platform.Aggregator.Metrics;
+using VideoRental.Platform.Aggregator.Resilience;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using VideoRental.Rentals.Grpc;
 using VideoRental.Reviews.Grpc;
 using VideoRental.Platform.Aggregator.Services;
@@ -62,24 +66,30 @@ var transport = builder.Configuration["Aggregator:Transport"] ?? "Grpc";
 if (transport.Equals("Http", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddHttpClient<IRentalsClient, RentalsClient>(client =>
-        client.BaseAddress = Address("Rentals", "https+http://rentals-api"));
+        client.BaseAddress = Address("Rentals", "https+http://rentals-api"))
+        .WithPolicy(ResiliencePolicies.Rentals);       // Лаб. 07: власна політика замість стандартної
 
     builder.Services.AddHttpClient<ICatalogClient, CatalogClient>(client =>
-        client.BaseAddress = Address("Catalog", "https+http://catalog-api"));
+        client.BaseAddress = Address("Catalog", "https+http://catalog-api"))
+        .WithPolicy(ResiliencePolicies.Catalog);
 
     builder.Services.AddHttpClient<IReviewsClient, ReviewsClient>(client =>
-        client.BaseAddress = Address("Reviews", "https+http://reviews-api"));
+        client.BaseAddress = Address("Reviews", "https+http://reviews-api"))
+        .WithPolicy(ResiliencePolicies.Reviews);
 }
 else
 {
     builder.Services.AddGrpcClient<RentalsService.RentalsServiceClient>(o =>
-        o.Address = Address("RentalsGrpc", "http://_grpc.rentals-api"));
+        o.Address = Address("RentalsGrpc", "http://_grpc.rentals-api"))
+        .WithGrpcPolicy(ResiliencePolicies.Rentals);   // Лаб. 07: retry за gRPC-статусами
 
     builder.Services.AddGrpcClient<CatalogService.CatalogServiceClient>(o =>
-        o.Address = Address("CatalogGrpc", "http://_grpc.catalog-api"));
+        o.Address = Address("CatalogGrpc", "http://_grpc.catalog-api"))
+        .WithGrpcPolicy(ResiliencePolicies.Catalog);
 
     builder.Services.AddGrpcClient<ReviewsService.ReviewsServiceClient>(o =>
-        o.Address = Address("ReviewsGrpc", "http://_grpc.reviews-api"));
+        o.Address = Address("ReviewsGrpc", "http://_grpc.reviews-api"))
+        .WithGrpcPolicy(ResiliencePolicies.Reviews);
 
     builder.Services.AddScoped<IRentalsClient, GrpcRentalsClient>();
     builder.Services.AddScoped<ICatalogClient, GrpcCatalogClient>();
@@ -90,15 +100,45 @@ else
    Лаб. 06: кешування агрегованих відповідей у Redis (TTL 30 с).
    Без Redis (запуск поза AppHost) — пам'ять процесу як IDistributedCache.
    ----------------------------------------------------------------------------- */
-if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
-    builder.AddRedisDistributedCache("redis");
+var redisConnection = builder.Configuration.GetConnectionString("redis");
+if (!string.IsNullOrWhiteSpace(redisConnection))
+{
+    // Лаб. 07: короткі таймаути Redis — недоступний кеш не повинен тримати
+    // запит секундами; власний health check нижче (Degraded) замість
+    // вбудованого (Unhealthy)
+    builder.AddRedisDistributedCache("redis",
+        settings => settings.DisableHealthChecks = true,
+        options =>
+        {
+            options.ConnectTimeout = 2000;
+            options.SyncTimeout = 1000;
+            options.AsyncTimeout = 1000;
+            options.AbortOnConnectFail = false;
+        });
+
+    builder.Services.AddHealthChecks().AddRedis(
+        redisConnection, name: "redis-cache",
+        failureStatus: HealthStatus.Degraded,          // кеш необов'язковий
+        tags: ["cache", "redis", "ready"],
+        timeout: TimeSpan.FromSeconds(3));
+}
 else
+{
     builder.Services.AddDistributedMemoryCache();
+}
 
 builder.Services.AddSingleton<AggregatorCacheMetrics>();
+builder.Services.AddSingleton<AggregatorMetrics>();       // Лаб. 07: бізнес-метрики
 builder.Services.AddScoped<AggregationService>();
 builder.Services.AddScoped<CachedAggregationService>();
-builder.Services.AddScoped<IAggregationService>(sp => sp.GetRequiredService<CachedAggregationService>());
+builder.Services.AddScoped<IAggregationService>(sp => new MeasuredAggregationService(
+    sp.GetRequiredService<CachedAggregationService>(), sp.GetRequiredService<AggregatorMetrics>()));
+
+/* -----------------------------------------------------------------------------
+   Лаб. 07: health checks gRPC-залежностей (grpc.health.v1, дедлайн 2 с).
+   Каталог і Оренди — Unhealthy (критичні), Відгуки — Degraded.
+   ----------------------------------------------------------------------------- */
+builder.Services.AddDownstreamHealthChecks(Address);
 
 /* -----------------------------------------------------------------------------
    Web/API. JSON — camelCase (за замовчуванням у ASP.NET Core), null-поля

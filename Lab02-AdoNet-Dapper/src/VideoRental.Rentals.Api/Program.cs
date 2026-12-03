@@ -1,3 +1,6 @@
+using VideoRental.Rentals.Api.HealthChecks;
+using VideoRental.Platform.ServiceDefaults.Metrics;
+using VideoRental.Rentals.Api.Metrics;
 using System.Reflection;
 using VideoRental.Rentals.Api.Infrastructure;
 using VideoRental.Rentals.Api.Grpc;
@@ -68,8 +71,13 @@ builder.Services.AddAutoMapper(cfg =>
    (L1) та TwoLevelCache. L2 — Redis через Aspire-інтеграцію; без рядка
    підключення (запуск поза AppHost) кеш працює лише як L1.
    ----------------------------------------------------------------------------- */
-if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
-    builder.AddRedisDistributedCache("redis");
+// Лаб. 07: короткі таймаути Redis + health checks (БД, Redis -> Degraded)
+builder.AddResilientRedisCache();
+builder.AddServiceHealthChecks();
+
+// Лаб. 07: бізнес-метрики (Meter "Rentals.Api")
+builder.Services.AddBusinessMetrics("Rentals.Api", "rentals");
+builder.Services.AddHostedService<OverdueRentalsGauge>();
 
 builder.Services.AddRentalsCaching();
 
@@ -166,23 +174,15 @@ app.MapControllers();
 // gRPC-контракт Protos/rentals.proto (Лаб. 06)
 app.MapGrpcService<RentalsGrpcService>();
 
-// /alive (живучість) і /health/ready (усі перевірки) від ServiceDefaults.
-// Власний /health нижче лишається: він перевіряє саме базу цього сервісу,
-// а двічі зареєстрований однаковий маршрут дав би AmbiguousMatchException.
-app.MapDefaultEndpoints("/health/ready");
+// Лаб. 07: /health/live, /health/ready, /health/startup, /health, /alive (ServiceDefaults)
+// і gRPC Health Checking Protocol (grpc.health.v1) для Aggregator
+app.MapDefaultEndpoints();
+app.MapGrpcHealthChecksService();
 
 // корінь відкриває Swagger UI — зручно під час демонстрації
 app.MapGet("/", () => Results.Redirect("/swagger"))
    .ExcludeFromDescription();
 
-// простий health-ендпоінт: перевіряє, що база досяжна
-app.MapGet("/health", async (IUnitOfWork uow, CancellationToken ct) =>
-{
-    _ = await uow.Movies.GetAllAsync(ct);
-    return Results.Ok(new { status = "Healthy", service = "VideoRental.Rentals.Api" });
-})
-.WithName("Health")
-.WithTags("Diagnostics");
 
 try
 {
